@@ -1,0 +1,245 @@
+# BildyApp API — REST Client (VS Code extension: humao.rest-client)
+# Flujo completo en orden lógico de uso
+
+@baseUrl = http://localhost:3000/api/user
+@contentType = application/json
+
+# Actualiza estos valores después de cada respuesta que devuelva tokens
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJfaWQiOiI2NzVmOGEyYzNkNGU1ZjZhN2I4YzlkMGUiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3MDQ2NzIwMDAsImV4cCI6MTcwNDY3MjkwMH0.bK9mXnT4vL2pQ8wA1rE6sH3jD0cB7fN5oI4uG2yZ1
+@refreshToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJfaWQiOiI2NzVmOGEyYzNkNGU1ZjZhN2I4YzlkMGUiLCJpYXQiOjE3MDQ2NzIwMDAsImV4cCI6MTcwNTI3NjgwMH0.pR7nC4wK2vT9mX6bL1qA8sE3jF0dH5oI2uN4yZ7c
+
+
+###############################################################################
+# 1. REGISTRO
+# POST /api/user/register
+# Crea la cuenta. Devuelve accessToken + refreshToken.
+# El verificationCode generado queda en la BD (campo verificationCode del User).
+###############################################################################
+
+POST {{baseUrl}}/register
+Content-Type: {{contentType}}
+
+{
+  "email": "alex@bildyapp.com",
+  "password": "Segura1234"
+}
+
+
+###############################################################################
+# 2. VALIDACIÓN DE EMAIL
+# PUT /api/user/validation
+# Requiere el token del registro. Envía el código de 6 dígitos de la BD.
+###############################################################################
+
+PUT {{baseUrl}}/validation
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "code": "482931"
+}
+
+
+###############################################################################
+# 3. LOGIN
+# POST /api/user/login
+# Devuelve accessToken + refreshToken. Actualiza @token y @refreshToken.
+###############################################################################
+
+POST {{baseUrl}}/login
+Content-Type: {{contentType}}
+
+{
+  "email": "alex@bildyapp.com",
+  "password": "Segura1234"
+}
+
+
+###############################################################################
+# 4. ONBOARDING — Datos personales
+# PUT /api/user/register
+# Actualiza nombre, apellidos y NIF del usuario autenticado.
+###############################################################################
+
+PUT {{baseUrl}}/register
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "name": "Alex",
+  "lastName": "Pérez García",
+  "nif": "12345678A",
+  "address": {
+    "street": "Calle Mayor",
+    "number": "10",
+    "postal": "28001",
+    "city": "Madrid",
+    "province": "Madrid"
+  }
+}
+
+
+###############################################################################
+# 5a. ONBOARDING — Empresa nueva (admin)
+# PATCH /api/user/company
+# CIF no existe → crea la Company y el usuario queda como owner (admin).
+###############################################################################
+
+PATCH {{baseUrl}}/company
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "isFreelance": false,
+  "name": "Acme Solutions SL",
+  "cif": "B12345678",
+  "address": {
+    "street": "Avenida Diagonal",
+    "number": "200",
+    "postal": "08021",
+    "city": "Barcelona",
+    "province": "Barcelona"
+  }
+}
+
+
+###############################################################################
+# 5b. ONBOARDING — Unirse a empresa existente (guest)
+# PATCH /api/user/company
+# CIF ya existe → el usuario se une con role guest.
+###############################################################################
+
+PATCH {{baseUrl}}/company
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "isFreelance": false,
+  "name": "Acme Solutions SL",
+  "cif": "B12345678"
+}
+
+
+###############################################################################
+# 5c. ONBOARDING — Autónomo (freelance)
+# PATCH /api/user/company
+# Usa el NIF del usuario como CIF. Los datos personales rellenan la Company.
+###############################################################################
+
+PATCH {{baseUrl}}/company
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "isFreelance": true
+}
+
+
+###############################################################################
+# 6. OBTENER USUARIO
+# GET /api/user
+# Devuelve el usuario con company populada y virtual fullName.
+###############################################################################
+
+GET {{baseUrl}}
+Authorization: Bearer {{token}}
+
+
+###############################################################################
+# 7. LOGO DE COMPAÑÍA
+# PATCH /api/user/logo
+# Multipart/form-data. Usa Postman, Thunder Client o el curl de abajo.
+#
+#   curl -X PATCH http://localhost:3000/api/user/logo \
+#     -H "Authorization: Bearer {{token}}" \
+#     -F "logo=@./assets/logo.png"
+###############################################################################
+
+PATCH {{baseUrl}}/logo
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=----FormBoundary7MA4YWxkTrZu0gW
+
+------FormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="logo"; filename="logo.png"
+Content-Type: image/png
+
+< ./assets/logo.png
+------FormBoundary7MA4YWxkTrZu0gW--
+
+
+###############################################################################
+# 8. REFRESH TOKEN
+# POST /api/user/refresh
+# No requiere Authorization header. Rota el refresh token.
+###############################################################################
+
+POST {{baseUrl}}/refresh
+Content-Type: {{contentType}}
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+
+###############################################################################
+# 9. CAMBIAR CONTRASEÑA
+# PUT /api/user/password
+# La nueva contraseña debe ser diferente a la actual (validado con Zod .refine).
+###############################################################################
+
+PUT {{baseUrl}}/password
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "currentPassword": "Segura1234",
+  "newPassword": "NuevaSegura5678"
+}
+
+
+###############################################################################
+# 10. INVITAR COMPAÑERO
+# POST /api/user/invite
+# Solo usuarios con role admin. El invitado hereda la company del invitador.
+###############################################################################
+
+POST {{baseUrl}}/invite
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "email": "colaborador@bildyapp.com",
+  "name": "María",
+  "lastName": "López Ruiz",
+  "password": "Invitado1234"
+}
+
+
+###############################################################################
+# 11. ELIMINAR USUARIO — Soft delete
+# DELETE /api/user?soft=true
+# Marca deleted:true. El usuario deja de poder autenticarse.
+###############################################################################
+
+DELETE {{baseUrl}}?soft=true
+Authorization: Bearer {{token}}
+
+
+###############################################################################
+# 12. ELIMINAR USUARIO — Hard delete
+# DELETE /api/user
+# Elimina el documento de MongoDB permanentemente.
+###############################################################################
+
+DELETE {{baseUrl}}
+Authorization: Bearer {{token}}
+
+
+###############################################################################
+# 13. LOGOUT
+# POST /api/user/logout
+# Invalida el refresh token (pone null en BD).
+###############################################################################
+
+POST {{baseUrl}}/logout
+Authorization: Bearer {{token}}

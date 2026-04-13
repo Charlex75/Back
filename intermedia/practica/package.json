@@ -1,0 +1,25 @@
+{
+  "name": "bildyapp-api",
+  "version": "1.0.0",
+  "description": "BildyApp — API REST de gestión de usuarios",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "node --watch --env-file=.env src/index.js",
+    "start": "node --env-file=.env src/index.js"
+  },
+  "keywords": ["bildyapp", "nodejs", "express", "mongodb", "jwt"],
+  "author": "Alex Pérez García",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^5.0.1",
+    "express-mongo-sanitize": "^2.2.0",
+    "express-rate-limit": "^7.4.1",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.8.3",
+    "multer": "^2.0.0",
+    "zod": "^3.23.8"
+  }
+}
